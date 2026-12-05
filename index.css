@@ -155,7 +155,7 @@ svg text { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; paint-
 .film[data-layout='stack'] .cchip { font-size: 15px; padding: 6px 9px 5px; justify-self: start; }
 .film[data-layout='stack'] .cstats { justify-content: flex-end; flex-wrap: nowrap; gap: 14px; }
 .film[data-layout='stack'] .cstats div { justify-items: end; gap: 3px; }
-.film[data-layout='stack'] .cstats dt { font-size: 10px; letter-spacing: 0.1em; }
+.film[data-layout='stack'] .cstats dt { font-size: 10px; letter-spacing: 0.1em; white-space: nowrap; }
 .film[data-layout='stack'] .cstats dd { font-size: 19px; min-height: 18px; }
 .film[data-layout='stack'] .dots i { width: 10px; height: 10px; }
 .film[data-layout='stack'] .dots b { font-size: 18px; }
@@ -164,6 +164,7 @@ svg text { font-family: 'Barlow Condensed', sans-serif; font-weight: 700; paint-
 .film[data-layout='stack'] .cap { min-height: 0; padding-top: 0; justify-items: start; }
 .film[data-layout='stack'] .cap-main { font-size: clamp(20px, 5.6vw, 28px); margin: 0; }
 .film[data-layout='stack'] .cap-sub, .film[data-layout='stack'] .pane-f { display: none; }
+.film[data-layout='stack'] .cstats div:nth-child(2) { display: none; } /* the line and YOU's tag show the wait; keep the week total */
 @media (max-width: 560px) {
   /* The header wraps to two rows here (about 108px tall), so the film shrinks to keep its buttons on screen. */
   .film { height: calc(100vh - 108px); height: calc(100svh - 108px); }

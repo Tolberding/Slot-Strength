@@ -1,32 +1,38 @@
 /*
- * The film: one 4-rack pod, one week, drawn isometrically on a canvas.
- * The same room is also simulated as a normal gym on the same clock (computeNormal): the crowd
- * swells before and after work, lines form behind every rack, and you wait. The homepage draws
- * both and a slider reveals one or the other.
- * Each weekday the sky runs from dawn to dusk and the pod lights up while racks are booked.
- * Members (blue) keep three racks at Sunrise and Sunset; the fourth and every other hour are
- * sold in the app (yellow). Monday a walk-up books at the door; Tuesday a trainer's group takes
- * the whole pod (green); Wednesday an app booker no-shows and pays anyway.
+ * The film: one 4-rack room, one week, drawn isometrically on a canvas, run two ways on the same
+ * clock and shown side by side.
+ * It follows one person, YOU, who lifts at 7 AM every weekday.
+ * - A normal gym (computeNormal): the crowd swells before and after work and every rack is taken
+ *   (red) with a line behind it. You wait in line for 30 minutes, get half your hour, and the
+ *   waiting adds up over the week.
+ * - Slot Strength (computeScene): your rack is held for you (green) before you arrive, you walk
+ *   in and lift the full hour. Booked racks are green, free racks say OPEN. Members hold three
+ *   racks at Sunrise and Sunset; Monday a walk-up books at the door; Tuesday a trainer's group
+ *   takes the whole pod; Wednesday a no-show's rack goes straight back on the app.
  * Everything here is a pure function of the film time t (ms).
  */
 import { KIND, type Kind } from './rates';
 
 export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-export const DAY_MS = [4200, 2300, 3400, 1500, 1800];
+export const DAY_MS = [6000, 2600, 3400, 1500, 1800];
 export const STARTS = DAY_MS.map((_, i) => DAY_MS.slice(0, i).reduce((a, b) => a + b, 0));
 export const FILM_MS = STARTS[4] + DAY_MS[4];
 export const HOLD_MS = 2000;
 export const LOOP_MS = FILM_MS + HOLD_MS;
 const FRI_END_HOUR = 18; // the film comes to rest mid-Sunset on Friday, members lifting
 const RED = '#ff4d45';
+export const GREEN = '#1fae5b'; // booked: this rack is held for whoever booked it
+const LIFTER = '#3d6bff'; // everyone else who booked
+const YOU_COL = '#f2c014';
 const GREY = '#9aa0aa';
 
 // Film fraction of a day -> clock hour. Each day lingers on its own moment.
 type Keys = [number, number][];
-const MON: Keys = [[0, 5], [0.04, 6], [0.3, 8], [0.33, 9], [0.64, 12], [0.67, 16.9], [0.95, 19], [1, 20]];
-const TUE: Keys = [[0, 5], [0.04, 6], [0.2, 8], [0.25, 11.8], [0.6, 13.7], [0.65, 16.9], [0.94, 19], [1, 20]];
-const WED: Keys = [[0, 5], [0.04, 6], [0.17, 8], [0.21, 11.6], [0.33, 13.4], [0.37, 16.9], [0.93, 19], [1, 20]];
-const DEF: Keys = [[0, 5], [0.05, 6], [0.26, 8], [0.3, 10.8], [0.52, 13.2], [0.6, 16.9], [0.93, 19], [1, 20]];
+// Monday lingers on 6:45-8 AM, where YOU's two mornings play out.
+const MON: Keys = [[0, 5], [0.04, 6], [0.09, 6.75], [0.43, 8.1], [0.47, 9], [0.64, 12], [0.67, 16.9], [0.95, 19], [1, 20]];
+const TUE: Keys = [[0, 5], [0.04, 6.4], [0.27, 8.1], [0.31, 11.8], [0.6, 13.7], [0.65, 16.9], [0.94, 19], [1, 20]];
+const WED: Keys = [[0, 5], [0.04, 6.4], [0.21, 8.1], [0.25, 11.6], [0.35, 13.4], [0.39, 16.9], [0.93, 19], [1, 20]];
+const DEF: Keys = [[0, 5], [0.05, 6.4], [0.3, 8.1], [0.34, 10.8], [0.54, 13.2], [0.6, 16.9], [0.93, 19], [1, 20]];
 const KEYS = [MON, TUE, WED, DEF, DEF];
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -65,23 +71,25 @@ export const tAt = (day: number, hour: number) => {
 /* ---------- the week's bookings ---------- */
 interface Booking { rack: number; h0: number; h1: number; kind: Kind; you?: boolean; noShow?: boolean; walkUp?: boolean }
 const MEMBER_RACKS = [0, 1, 2];
+export const YOU_H0 = 7, YOU_H1 = 8; // YOU lifts 7-8 AM every weekday
+const YOURS: Booking = { rack: 3, h0: YOU_H0, h1: YOU_H1, kind: 'app', you: true };
 const EXTRA: Booking[][] = [
-  [ // Mon: you book the fourth rack at Sunrise; a walk-up books at the door mid-morning
-    { rack: 3, h0: 6, h1: 7, kind: 'app', you: true }, { rack: 3, h0: 7, h1: 8, kind: 'app' },
+  [ // Mon: a walk-up books at the door mid-morning
+    YOURS,
     { rack: 1, h0: 10.6, h1: 11.8, kind: 'app', walkUp: true }, { rack: 3, h0: 10.9, h1: 11.9, kind: 'app' },
     { rack: 3, h0: 17, h1: 18, kind: 'app' }, { rack: 3, h0: 18, h1: 19, kind: 'app' },
   ],
   [ // Tue: a trainer's group takes the whole pod at lunch
-    { rack: 3, h0: 6, h1: 8, kind: 'app' },
+    YOURS,
     ...[0, 1, 2, 3].map((rack) => ({ rack, h0: 12, h1: 13.5, kind: 'pod' as Kind })),
     { rack: 3, h0: 17, h1: 19, kind: 'app' },
   ],
-  [ // Wed: an app booker no-shows at 5 PM; the rack is rebooked for 6
-    { rack: 3, h0: 6, h1: 7, kind: 'app' }, { rack: 2, h0: 12, h1: 13, kind: 'app' },
-    { rack: 3, h0: 17, h1: 18, kind: 'app', noShow: true }, { rack: 3, h0: 18, h1: 19, kind: 'app' },
+  [ // Wed: an app booker no-shows at 5 PM; the rack goes back on the app and is rebooked at 5:30
+    YOURS, { rack: 2, h0: 12, h1: 13, kind: 'app' },
+    { rack: 3, h0: 17, h1: 17.5, kind: 'app', noShow: true }, { rack: 3, h0: 17.5, h1: 19, kind: 'app' },
   ],
-  [{ rack: 3, h0: 6, h1: 8, kind: 'app' }, { rack: 0, h0: 11, h1: 12, kind: 'app' }, { rack: 3, h0: 12, h1: 13, kind: 'app' }, { rack: 3, h0: 17, h1: 19, kind: 'app' }],
-  [{ rack: 3, h0: 6, h1: 7, kind: 'app' }, { rack: 2, h0: 11.5, h1: 12.5, kind: 'app' }, { rack: 3, h0: 17, h1: 19, kind: 'app' }],
+  [YOURS, { rack: 0, h0: 11, h1: 12, kind: 'app' }, { rack: 3, h0: 12, h1: 13, kind: 'app' }, { rack: 3, h0: 17, h1: 19, kind: 'app' }],
+  [YOURS, { rack: 2, h0: 11.5, h1: 12.5, kind: 'app' }, { rack: 3, h0: 17, h1: 19, kind: 'app' }],
 ];
 const BOOKINGS: Booking[][] = EXTRA.map((extra) => [
   ...MEMBER_RACKS.flatMap((rack) => [{ rack, h0: 6, h1: 8, kind: 'member' as Kind }, { rack, h0: 17, h1: 19, kind: 'member' as Kind }]),
@@ -91,9 +99,10 @@ const BOOKINGS: Booking[][] = EXTRA.map((extra) => [
 /** A booking's film-time beats: walk in over [t0, t1], lift until t2, walk out by t3. */
 const beats = (day: number, b: Booking) => {
   const s0 = tAt(day, b.h0), s1 = tAt(day, b.h1), span = s1 - s0;
-  const stag = b.kind === 'app' ? 0 : Math.min(50, span * 0.04);
+  // Short walks and a small stagger, so people arrive on the hour and stay until it ends.
+  const stag = b.kind === 'app' ? 0 : Math.min(40, span * 0.02);
   const t0 = s0 + stag * b.rack, t3 = s1 - stag * (3 - b.rack);
-  const w = Math.min(240, Math.max(110, span * 0.16), (t3 - t0) * 0.4);
+  const w = Math.min(240, Math.max(60, span * 0.08), (t3 - t0) * 0.4);
   return { t0, t1: t0 + w, t2: t3 - w, t3 };
 };
 
@@ -115,12 +124,14 @@ const cubic = (p0: number[], p1: number[], p2: number[], p3: number[], p: number
 const pathAt = (i: number, p: number) => cubic(OUTSIDE, [DOOR_X, 5.4], [rackX(i), 4.6], [rackX(i), STAND_Y], p);
 
 interface Person { x: number; y: number; z: number; color: string; alpha: number; you?: boolean; grey?: boolean }
-interface RackState { color: string | null; pop: number; lift: boolean; forfeit: number; taken?: number }
+interface RackState { color: string | null; pop: number; lift: boolean; forfeit: number; taken?: number; held?: number; heldLabel?: string; open?: boolean }
 export interface Scene {
   clock: Clock;
   normal?: boolean;
   wait?: number;
-  note?: { text: string; a: number } | null;
+  note?: { text: string; a: number; good?: boolean } | null;
+  /** Normal gym only: minutes YOU has spent waiting for a rack so far this week. */
+  waitedWeek?: number;
   light: number;
   racks: RackState[];
   people: Person[];
@@ -147,15 +158,21 @@ const MILL: [number, number][] = [
   [3.1, 4.5], [6.3, 4.55], [9.1, 4.55], [1.2, 5.75], [6.6, 5.7], [8.9, 5.75], [11.2, 5.75],
   [2.3, 6.45], [4.6, 6.45], [5.7, 6.5], [7.8, 6.45], [10.0, 6.45],
 ];
+const QUEUE = (r: number, q: number): [number, number] => [rackX(r) + 0.3, STAND_Y + 1.3 + q * 0.8];
 const CROWD = Array.from({ length: 24 }, (_, k) => {
   let spot: [number, number], rack = -1;
   if (k < 4) { rack = [1, 3, 0, 2][k]; spot = [rackX(rack), STAND_Y]; }
-  else if (k < 12) { const r = [2, 0, 3, 1][(k - 4) % 4], q = Math.floor((k - 4) / 4); spot = [rackX(r) + 0.3, STAND_Y + 1.3 + q * 0.8]; }
+  else if (k === 6) spot = [3.7, 5.45]; // YOU take this person's place at the front of rack 4's line
+  else if (k < 12) { const r = [2, 0, 3, 1][(k - 4) % 4], q = Math.floor((k - 4) / 4); spot = QUEUE(r, q); }
   else spot = MILL[k - 12];
   return { th: k + 0.5, spot, rack, color: CROWD_GREYS[k % 4], side: (k % 3) - 1 };
 });
-const YOU_TH = 15.5, YOU_SPOT: [number, number] = [3.7, 5.45]; // left of centre, so the divider never hides you
 const NORMAL_WALK = 300;
+// YOU's 7 AM at a normal gym: in line at 7, a rack frees at 7:30, half the hour is gone, out at 8.
+const YOU_LINE = QUEUE(3, 0), YOU_RACK: [number, number] = [rackX(3), STAND_Y];
+const N_IN = 6.85, N_RACK = 7.5, N_OUT = 8.0;
+export const WAIT_PER_DAY = (N_RACK - YOU_H0) * 60; // minutes
+const RACK3 = 1; // the crowd member lifting on rack 4, who leaves at 7:30 and comes back later
 const walkIn = (from: number, spot: [number, number], p: number) =>
   cubic([DOOR_X + from * 1.8, 9.0], [DOOR_X, 7.4], [spot[0], spot[1] + 1.4], spot, p);
 
@@ -169,7 +186,6 @@ const crossings = (th: number) => {
   return out;
 };
 const CROSS = CROWD.map((c) => crossings(c.th));
-const YOU_CROSS = crossings(YOU_TH);
 
 /** 0 = outside, 1 = at their spot; walks in or out over NORMAL_WALK ms after the crowd crosses their threshold. */
 const presence = (t: number, day: number, h: number, th: number, cross: { h: number; dir: number }[]) => {
@@ -187,7 +203,9 @@ export const computeNormal = (t: number): Scene => {
   const people: Person[] = [];
   let open: string | null = null;
   CROWD.forEach((c, k) => {
-    const p = presence(t, day, h, c.th, CROSS[k]);
+    let p = presence(t, day, h, c.th, CROSS[k]);
+    // Rack 4's lifter finishes at 7:30 and gives YOU the rack; back after YOU leaves.
+    if (k === RACK3) p = Math.min(p, 1 - ease(seg(h, N_RACK, N_RACK + 0.08)) + ease(seg(h, N_OUT + 0.15, N_OUT + 0.27)));
     if (p <= 0) return;
     let [x, y] = walkIn(c.side, c.spot, p);
     if (p >= 1) x += 0.05 * Math.sin(t / 260 + k * 1.7);
@@ -197,17 +215,39 @@ export const computeNormal = (t: number): Scene => {
   });
   const here = people.filter((p) => p.y < ROOM_Y && p.alpha >= 1).length;
   const wait = waitAt(here);
-  const yp = presence(t, day, h, YOU_TH, YOU_CROSS);
-  if (yp > 0) {
-    const [x, y] = walkIn(0, YOU_SPOT, yp);
-    if (yp > 0.25 && yp < 0.55) open = '#c9ccd2';
-    people.push({ x: x + (yp >= 1 ? 0.06 * Math.sin(t / 170) : 0), y, z: yp < 1 ? 0.07 * Math.abs(Math.sin(yp * Math.PI * 7)) : 0, color: '#f2c014', alpha: clamp(yp / 0.06), you: true });
+
+  // YOU: walk in and join rack 4's line, step up at 7:30, walk out at 8.
+  let note: Scene['note'] = null;
+  if (h >= N_IN && h < N_OUT + 0.14 && !clock.ended) {
+    let x: number, y: number, z = 0, a = 1;
+    if (h < YOU_H0) {
+      const k = ease(seg(h, N_IN, YOU_H0));
+      [x, y] = walkIn(0, YOU_LINE, k);
+      z = k < 1 ? 0.07 * Math.abs(Math.sin(k * Math.PI * 7)) : 0;
+      a = clamp(k / 0.06);
+      if (k > 0.25 && k < 0.55) open = '#c9ccd2';
+    } else if (h < N_OUT) {
+      const k = ease(seg(h, N_RACK + 0.04, N_RACK + 0.12));
+      x = YOU_LINE[0] + (YOU_RACK[0] - YOU_LINE[0]) * k;
+      y = YOU_LINE[1] + (YOU_RACK[1] - YOU_LINE[1]) * k;
+      if (h < N_RACK) x += 0.06 * Math.sin(t / 170);
+      if (k >= 1) racks[3] = { color: null, pop: 0, lift: true, forfeit: 0 };
+      const mins = Math.min(WAIT_PER_DAY, Math.floor((h - YOU_H0) * 60));
+      note = h < N_RACK ? { text: `WAITING ${mins} MIN`, a: 1 } : { text: `${WAIT_PER_DAY} MIN LOST`, a: 1 };
+    } else {
+      const k = ease(seg(h, N_OUT, N_OUT + 0.14));
+      [x, y] = walkIn(1, YOU_RACK, 1 - k);
+      z = 0.07 * Math.abs(Math.sin(k * Math.PI * 7));
+      a = clamp((1 - k) / 0.06);
+      if (k > 0.45 && k < 0.75) open = '#c9ccd2';
+    }
+    people.push({ x, y, z, color: YOU_COL, alpha: a, you: true });
   }
+  const today = clock.ended ? WAIT_PER_DAY : seg(h, YOU_H0, N_RACK) * WAIT_PER_DAY;
   const taken = seg(here, 7, 9);
-  racks.forEach((r) => { r.taken = r.lift ? taken : 0; });
+  racks.forEach((r, i) => { r.taken = r.lift ? taken : 0; if (i === 3 && h >= N_RACK && h < N_OUT) r.taken = 0; });
   return {
-    clock, normal: true, wait,
-    note: yp >= 1 && wait > 0 ? { text: `WAIT ~${wait} MIN`, a: 1 } : null,
+    clock, normal: true, wait, waitedWeek: day * WAIT_PER_DAY + today, note,
     light: Math.max(interp(DAYLIGHT, h) * 0.9, 0.93),
     racks, people, booked: null,
     door: { open },
@@ -220,10 +260,11 @@ export const computeScene = (t: number): Scene => {
   const racks: RackState[] = [0, 1, 2, 3].map(() => ({ color: null, pop: 0, lift: false, forfeit: 0 }));
   const people: Person[] = [];
   let open: string | null = null, lightsOn = 0, booked: Scene['booked'] = null;
+  const busy = [false, false, false, false]; // someone is walking to, lifting at, or leaving the rack
 
   for (const b of BOOKINGS[day]) {
     lightsOn = Math.max(lightsOn, seg(h, b.h0 - 0.12, b.h0 + 0.02) * seg(h, b.h1 + 0.12, b.h1 - 0.02));
-    const { t0, t1, t2, t3 } = beats(day, b), color = KIND[b.kind].color;
+    const { t0, t1, t2, t3 } = beats(day, b), color = b.you ? YOU_COL : b.kind === 'member' ? KIND.member.color : LIFTER;
 
     if (b.noShow) {
       if (t >= t1 && t < t3) racks[b.rack].forfeit = seg(t, t1, t1 + 90) * seg(t, t3, t3 - 90);
@@ -234,7 +275,7 @@ export const computeScene = (t: number): Scene => {
     if (b.walkUp && t >= t0 - PRE_MS && t < t0) {
       const k = ease(seg(t, t0 - PRE_MS, t0 - 400));
       const x = DOOR_X + 3 * (1 - k), y = 9.9 + (OUTSIDE[1] - 9.9) * k;
-      const paid = t >= t0 - 230;
+      const paid = t >= t0 - 230; // grey until they've booked
       people.push({ x, y, z: k < 1 ? 0.07 * Math.abs(Math.sin(k * 22)) : 0, color: paid ? color : GREY, alpha: seg(t, t0 - PRE_MS, t0 - PRE_MS + 60), grey: !paid });
       booked = { x: OUTSIDE[0], y: OUTSIDE[1], a: seg(t, t0 - 340, t0 - 250) };
       continue;
@@ -242,19 +283,35 @@ export const computeScene = (t: number): Scene => {
     if (b.walkUp && t >= t0 && t < t0 + 330) booked = { x: OUTSIDE[0], y: OUTSIDE[1], a: seg(t, t0 + 330, t0 + 200) };
 
     if (t < t0 || t >= t3) continue;
+    busy[b.rack] = true;
     let p = 1;
     if (t < t1) p = ease(seg(t, t0, t1));
     else if (t >= t2) p = 1 - ease(seg(t, t2, t3));
-    else racks[b.rack] = { color, pop: seg(t, t1, t1 + 90), lift: true, forfeit: 0 };
+    else racks[b.rack] = { color: GREEN, pop: seg(t, t1, t1 + 90), lift: true, forfeit: 0 };
     const [x, y] = pathAt(b.rack, p);
     const walking = p > 0 && p < 1;
     if (walking && p < 0.28) open = color;
     people.push({ x, y, z: walking ? 0.07 * Math.abs(Math.sin(p * Math.PI * 7)) : 0, color, alpha: clamp(p / 0.06), you: b.you });
   }
 
+  // A booked rack is held (green, dashed) from shortly before its hour until its lifter arrives.
+  for (const b of BOOKINGS[day]) {
+    if (b.noShow || clock.ended) continue;
+    const r = racks[b.rack], { t1 } = beats(day, b);
+    if (r.lift || r.forfeit > 0 || t >= t1) continue;
+    const held = seg(h, b.h0 - (b.you ? 0.75 : 0.35), b.h0 - (b.you ? 0.65 : 0.25));
+    if (held > (r.held ?? 0)) { r.held = held; r.heldLabel = b.you ? `YOURS · ${YOU_H0} AM` : undefined; }
+  }
+  if (h >= 6 && h < 20) racks.forEach((r, i) => { r.open = !busy[i] && !r.held && !r.forfeit; });
+
+  // What YOU see on arrival.
+  let note: Scene['note'] = null;
+  const you = people.find((p) => p.you);
+  if (you && h >= YOU_H0 && h < YOU_H1) note = { text: h < YOU_H0 + 0.5 ? '0 MIN WAIT' : 'THE FULL HOUR', a: clamp(you.alpha), good: true };
+
   const daylight = interp(DAYLIGHT, h);
   return {
-    clock,
+    clock, note,
     light: Math.max(daylight * 0.9, lightsOn * 0.93),
     racks, people, booked,
     door: { open },
@@ -505,7 +562,19 @@ export const drawRoom = (ctx: CanvasRenderingContext2D, sc: Scene, v: View, now:
   sc.racks.forEach((rs, i) => {
     const x = rackX(i), pts: P3[] = [[x - 1.2, 0.35, 0], [x + 1.2, 0.35, 0], [x + 1.2, 3.4, 0], [x - 1.2, 3.4, 0]];
     poly(ctx, v, pts, pal.pad);
-    if (rs.color) poly(ctx, v, pts, rgba(rs.color, 0.3), rs.color, Math.max(1.5, u * 0.06));
+    if (rs.held && rs.held > 0 && !rs.color) {
+      ctx.globalAlpha = rs.held;
+      ctx.setLineDash([u * 0.22, u * 0.14]);
+      poly(ctx, v, pts, rgba(GREEN, 0.16), GREEN, Math.max(1.5, u * 0.06));
+      ctx.setLineDash([]);
+      ctx.globalAlpha = 1;
+    }
+    if (rs.color) poly(ctx, v, pts, rgba(rs.color, 0.34), rs.color, Math.max(1.5, u * 0.06));
+    if (rs.taken && rs.taken > 0) {
+      ctx.globalAlpha = rs.taken;
+      poly(ctx, v, pts, rgba(RED, 0.22), RED, Math.max(1.5, u * 0.05));
+      ctx.globalAlpha = 1;
+    }
     if (rs.forfeit > 0) {
       ctx.globalAlpha = rs.forfeit;
       ctx.setLineDash([u * 0.22, u * 0.14]);
@@ -551,7 +620,16 @@ export const drawRoom = (ctx: CanvasRenderingContext2D, sc: Scene, v: View, now:
     if (rs.forfeit > 0) {
       ctx.globalAlpha = rs.forfeit;
       tag(ctx, lx, ly - u * 0.1, 'NO-SHOW', u * 0.46, '#ffffff', RED, RED, -0.12);
-      tag(ctx, lx + u * 0.08, ly + u * 0.5, 'PAID IN FULL', u * 0.3, RED, '#ffffff', undefined, -0.12);
+      tag(ctx, lx + u * 0.08, ly + u * 0.5, 'BACK ON THE APP', u * 0.3, GREEN, '#ffffff', undefined, -0.12);
+      ctx.globalAlpha = 1;
+    }
+    if (rs.held && rs.held > 0 && rs.heldLabel) {
+      ctx.globalAlpha = rs.held;
+      tag(ctx, lx, ly, rs.heldLabel, u * 0.4 * overshoot(rs.held), GREEN, '#ffffff');
+      ctx.globalAlpha = 1;
+    } else if (rs.open) {
+      ctx.globalAlpha = 0.92;
+      tag(ctx, lx, ly + u * 0.1, 'OPEN', u * 0.3, 'rgba(255,255,255,0.92)', '#2a2f3d', GREEN);
       ctx.globalAlpha = 1;
     }
   });
@@ -562,14 +640,15 @@ export const drawRoom = (ctx: CanvasRenderingContext2D, sc: Scene, v: View, now:
     tag(ctx, yx, yy, 'YOU', u * 0.36, '#f2c014', '#121315');
     if (sc.note && sc.note.a > 0) {
       ctx.globalAlpha = you.alpha * sc.note.a;
-      tag(ctx, yx, yy - u * 0.62, sc.note.text, u * 0.4, '#ffffff', RED, RED);
+      const c = sc.note.good ? GREEN : RED;
+      tag(ctx, yx, yy - u * 0.62, sc.note.text, u * 0.4, c, '#ffffff');
     }
     ctx.globalAlpha = 1;
   }
   if (sc.booked && sc.booked.a > 0) {
     const [bx, by] = P(v, sc.booked.x + 0.6, sc.booked.y + 0.6, 2.3);
     ctx.globalAlpha = sc.booked.a;
-    tag(ctx, bx, by, 'BOOKED · $9', u * 0.34 * overshoot(sc.booked.a), '#f2c014', '#121315');
+    tag(ctx, bx, by, 'BOOKED · $9', u * 0.34 * overshoot(sc.booked.a), GREEN, '#ffffff');
     ctx.globalAlpha = 1;
   }
 };

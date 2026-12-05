@@ -1,11 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { DAYS, DAY_MS, FORFEIT_T, LOOP_MS, STARTS, computeNormal, computeScene, drawRoom, drawSky, fitBox, tAt, type View } from '../lib/film';
+import { DAYS, DAY_MS, FORFEIT_T, GREEN, LOOP_MS, STARTS, computeNormal, computeScene, drawRoom, drawSky, fitBox, tAt, type View } from '../lib/film';
 import { KIND, TIERS, primeAt, tierAt } from '../lib/rates';
 
 /*
- * The homepage: one time-lapse week (~30 s, looping) of the same room run two ways, side by side
- * on one clock (stacked on a phone). On the left, a normal gym: crowds before and after work and a
- * line behind every rack. On the right, Slot Strength: one person per rack, booked in the app.
+ * The homepage: one time-lapse week (~35 s, looping) of the same room run two ways, side by side
+ * on one clock (stacked on a phone), following YOU, who lifts at 7 AM every weekday. On the left, a
+ * normal gym: every rack taken (red), you wait 30 minutes in line and the waiting adds up over the
+ * week. On the right, Slot Strength: your rack is held (green) and you lift the full hour.
+ * Paired captions say what each side means for you at the same moment.
  * The DOM lays out the two panels; the canvas draws a shared sky and fits each room into its
  * panel's .room box.
  */
@@ -15,17 +17,54 @@ interface HeroProps {
   onInvestorClick: () => void;
 }
 
+// What each side means for the person lifting, at the same moment.
 const CAPS = [
-  { at: 0, main: 'One person per rack.', sub: 'Book a rack in the app and it is yours for the hour. No line, ever.' },
-  { at: tAt(0, 6.05), main: 'Members keep prime time.', sub: 'The same rack 6–8 AM or 5–7 PM, every weekday. From $150 a month.' },
-  { at: tAt(0, 9.1), main: 'Any open rack. Any hour.', sub: 'Book it in the app from $9, even at the door. Your phone opens it.' },
-  { at: tAt(1, 11.7), main: 'Or take the whole pod.', sub: 'Trainers and small groups book all four racks from $30 an hour.' },
-  { at: tAt(2, 17.15), main: 'Miss it. Lose it.', sub: 'No-shows pay in full. The rack goes straight back on the app.' },
-  { at: tAt(3, 15), main: 'We sell every hour.', sub: 'Opening in Overland Park, KS. Founding members pick their rack first.' },
+  {
+    at: 0,
+    a: ['Everyone shows up at once.', 'Before work, every rack is taken and there is a line behind it.'],
+    b: ['Your rack is held for you.', 'Book a time in the app. Your rack turns green and waits for you.'],
+  },
+  {
+    at: tAt(0, 6.98),
+    a: ['You wait in line.', "You can't tell if a rack is free until you walk in. Today: 30 minutes."],
+    b: ['You walk in and lift.', 'No line and no guessing. Zero minutes waiting.'],
+  },
+  {
+    at: tAt(0, 7.5),
+    a: ['Half your hour is gone.', 'A rack frees up at 7:30. You get 30 minutes, then it is time for work.'],
+    b: ['You get the full hour.', 'The same rack at the same time, every week. Members from $150 a month.'],
+  },
+  {
+    at: tAt(0, 9.1),
+    a: ['Quiet at noon. Packed at 5.', 'The crowd follows the clock, and so does the line.'],
+    b: ['Any open rack, any hour.', 'See what is open and book it from $9, even at the door. Your phone unlocks it.'],
+  },
+  {
+    at: tAt(1, 11.7),
+    a: ['You never know what you will find.', 'Is a rack free? You only find out when you get there.'],
+    b: ['Bring your crew.', 'Trainers and small groups book all four racks from $30 an hour.'],
+  },
+  {
+    at: tAt(2, 16.9),
+    a: ['After work, it is worse.', 'Every rack, every line, every evening.'],
+    b: ["No-shows don't block you.", 'Miss your hour and the rack goes straight back on the app.'],
+  },
+  {
+    at: tAt(3, 15),
+    a: ['It adds up.', 'Thirty minutes a day is two and a half hours a week, standing around.'],
+    b: ['Never wait for a rack again.', 'Opening in Overland Park, KS. Founding members pick their rack first.'],
+  },
 ];
-const RATE = 0.5; // playback speed: the ~13 s week plays in ~26 s, plus a ~4 s hold on Friday
-const STILL_T = tAt(0, 7.3); // reduced motion: Monday before work, the normal gym at its worst
-const LEGEND = (['member', 'app', 'pod'] as const).map((k) => KIND[k]);
+const RATE = 0.5; // playback speed: the ~15 s week plays in ~31 s, plus a ~4 s hold on Friday
+const STILL_T = tAt(0, 7.3); // reduced motion: Monday 7:18 AM, you in line on the left, lifting on the right
+const YOU_COL = '#f2c014';
+const KEY_A = [{ name: 'Taken', color: '#ff4d45' }, { name: 'Waiting in line', color: '#9aa0aa' }, { name: 'You', color: YOU_COL }];
+const KEY_B = [{ name: 'Booked, held for you', color: GREEN }, { name: 'Open to book', color: '#ffffff' }, { name: 'You', color: YOU_COL }];
+/** 150 -> "2h 30m", 20 -> "20 min". */
+const fmtMins = (m: number) => {
+  const r = Math.round(m);
+  return r < 60 ? `${r} min` : `${Math.floor(r / 60)}h ${String(r % 60).padStart(2, '0')}m`;
+};
 
 const capAt = (t: number) => {
   let i = 0;
@@ -53,6 +92,7 @@ const Hero: React.FC<HeroProps> = ({ onClaim, onInvestorClick }) => {
   const aDots = useRef<HTMLSpanElement>(null);
   const bDots = useRef<HTMLSpanElement>(null);
   const aWait = useRef<HTMLElement>(null);
+  const aWeek = useRef<HTMLElement>(null);
   const bRate = useRef<HTMLElement>(null);
   const weekEls = useRef<(HTMLSpanElement | null)[]>([]);
   // ?t=6900 freezes the film at that moment (handy for screenshots and review).
@@ -96,7 +136,8 @@ const Hero: React.FC<HeroProps> = ({ onClaim, onInvestorClick }) => {
     const h = slot.clock.hour, prime = primeAt(h), tier = TIERS[tierAt(h)];
     const rate = prime ? `${prime.name} · members first` : `${tier.name} · $${tier.rack}/hr`;
     const wait = normal.wait ?? 0;
-    const hud = `${slot.clock.day}|${fmt(h)}|${rate}|${slot.inside}|${normal.inside}|${wait}`;
+    const week = fmtMins(normal.waitedWeek ?? 0);
+    const hud = `${slot.clock.day}|${fmt(h)}|${rate}|${slot.inside}|${normal.inside}|${wait}|${week}`;
     if (hud !== s.hud) {
       s.hud = hud;
       if (dayEl.current) dayEl.current.textContent = DAYS[slot.clock.day];
@@ -106,8 +147,12 @@ const Hero: React.FC<HeroProps> = ({ onClaim, onInvestorClick }) => {
         bRate.current.style.setProperty('--wc', prime ? KIND.member.color : KIND.app.color);
       }
       if (aWait.current) {
-        aWait.current.textContent = wait > 0 ? `~${wait} min` : 'None';
+        aWait.current.textContent = wait > 0 ? `~${wait} min` : '0 min';
         aWait.current.classList.toggle('bad', wait > 0);
+      }
+      if (aWeek.current) {
+        aWeek.current.textContent = week;
+        aWeek.current.classList.toggle('bad', (normal.waitedWeek ?? 0) > 0);
       }
       ([[aDots, normal.inside], [bDots, slot.inside]] as const).forEach(([ref, n]) => {
         const el = ref.current;
@@ -197,7 +242,7 @@ const Hero: React.FC<HeroProps> = ({ onClaim, onInvestorClick }) => {
         ref={canvas}
         className="film-cv"
         role="img"
-        aria-label="A time-lapse of one weekday week in the same four-rack room, shown two ways side by side. On the left, a normal gym: before and after work the room fills with over twenty people, every rack is taken with a line behind it, and you stand in the middle facing a 25-minute wait. On the right, Slot Strength: never more than one person per rack. Members keep the same racks at sunrise and sunset, the fourth rack and the quiet hours are booked by the hour in the app, a trainer's group takes the whole pod at lunch on Tuesday, and on Wednesday an app booker no-shows and pays anyway."
+        aria-label="A time-lapse of one weekday week in the same four-rack room, shown two ways side by side, following you as you lift at 7 AM each day. On the left, a normal gym: before and after work over twenty people crowd in and every rack is taken, marked red, with a line behind it. You wait 30 minutes in line, get only half your hour, and by Friday you have waited two and a half hours. On the right, Slot Strength: your rack is held for you in green before you arrive, you walk in and lift the full hour, and there is never more than one person per rack. Free racks are marked open to book, a trainer's group books the whole pod on Tuesday, and on Wednesday a no-show's rack goes straight back on the app."
       />
 
       <div className="cmp-clock" aria-hidden="true">
@@ -211,14 +256,20 @@ const Hero: React.FC<HeroProps> = ({ onClaim, onInvestorClick }) => {
             <p className="cchip"><i />A normal gym</p>
             <dl className="cstats">
               <div><dt>Inside</dt><dd><Dots dotsRef={aDots} /></dd></div>
-              <div><dt>Wait for a rack</dt><dd ref={aWait}>None</dd></div>
+              <div><dt>Wait now</dt><dd ref={aWait}>0 min</dd></div>
+              <div className="wk"><dt>Waited this week</dt><dd ref={aWeek}>0 min</dd></div>
             </dl>
             <em className="rate" style={{ ['--wc' as string]: '#9aa0aa' }}>First come, first served</em>
           </div>
           <div className="room" ref={roomA} />
           <div className="cap">
-            <p className="cap-main">Everyone shows up at once.</p>
-            <p className="cap-sub">Before and after work, every rack has a line. You only find out when you walk in.</p>
+            <p className="cap-main" key={`am${cap}`}>{c.a[0]}</p>
+            <p className="cap-sub" key={`as${cap}`}>{c.a[1]}</p>
+          </div>
+          <div className="pane-f">
+            <ul className="flegend">
+              {KEY_A.map((k) => <li key={k.name} style={{ ['--wc' as string]: k.color }}>{k.name}</li>)}
+            </ul>
           </div>
         </div>
 
@@ -227,18 +278,19 @@ const Hero: React.FC<HeroProps> = ({ onClaim, onInvestorClick }) => {
             <p className="cchip"><i />Slot Strength</p>
             <dl className="cstats">
               <div><dt>Inside</dt><dd><Dots dotsRef={bDots} /></dd></div>
-              <div><dt>Wait for a rack</dt><dd className="good">0 min</dd></div>
+              <div><dt>Wait now</dt><dd className="good">0 min</dd></div>
+              <div className="wk"><dt>Waited this week</dt><dd className="good">0 min</dd></div>
             </dl>
             <em className="rate" ref={bRate} />
           </div>
           <div className="room" ref={roomB} />
           <div className="cap">
-            <p className="cap-main" key={`m${cap}`}>{c.main}</p>
-            <p className="cap-sub" key={`s${cap}`}>{c.sub}</p>
+            <p className="cap-main" key={`bm${cap}`}>{c.b[0]}</p>
+            <p className="cap-sub" key={`bs${cap}`}>{c.b[1]}</p>
           </div>
           <div className="pane-f">
             <ul className="flegend">
-              {LEGEND.map((k) => <li key={k.name} style={{ ['--wc' as string]: k.color }}>{k.name}</li>)}
+              {KEY_B.map((k) => <li key={k.name} style={{ ['--wc' as string]: k.color }}>{k.name}</li>)}
             </ul>
           </div>
         </div>
