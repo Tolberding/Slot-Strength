@@ -1,0 +1,56 @@
+metric,param,low_value,high_value,cf_at_low,cf_at_high,swing
+A,slot_occupancy,0.58,1,-905,2684,3588
+A,rent_psf,9.5,16,2933,1417,1517
+A,other_fixed_mult,0.9,1.2,2245,1511,734
+A,member_cac,100,450,2116,1710,406
+A,member_churn,0.02,0.055,2100,1868,232
+A,slot_card_share,0,1,2101,1900,201
+A,sales_tax,0.0935,0.1135,2000,1851,150
+B,price_peak,13.12,24.06,3094,10028,6933
+B,u_wd_peak,0.25,0.7,2863,9630,6767
+B,hourly_price_mult,0.8,1.2,2543,9198,6655
+B,user_cac,60,300,7769,2705,5065
+B,u_wd_shoulder,0.08,0.35,4437,8306,3869
+B,user_churn,0.08,0.25,7347,3760,3587
+B,price_shoulder,9.84,18.59,4705,7813,3108
+B,u_we_peak,0.12,0.7,4523,7314,2791
+B,bookings_per_user,4,9,4368,6872,2504
+B,trainer_share,0.05,0.3,5264,7430,2166
+B,rent_psf,9.5,16,6804,5287,1517
+B,avg_booking_hours,1,1.5,4997,6452,1455
+C,u_wd_peak,0.25,0.7,3741,9332,5592
+C,hourly_price_mult,0.8,1.2,3880,8652,4772
+C,price_peak,13.12,24.06,4668,8658,3990
+C,u_wd_shoulder,0.08,0.35,4833,8702,3869
+C,user_cac,60,300,7692,3889,3802
+C,hyb_cannibalization,0.25,0.75,8075,4534,3541
+C,price_shoulder,9.84,18.59,5100,8209,3108
+C,u_we_peak,0.12,0.7,4918,7709,2791
+C,user_churn,0.08,0.25,7375,4681,2693
+C,bookings_per_user,4,9,5138,7018,1880
+C,trainer_share,0.05,0.3,5823,7405,1582
+C,rent_psf,9.5,16,7199,5682,1517
+B-A,price_peak,13.12,24.06,1094,8028,6933
+B-A,u_wd_peak,0.25,0.7,862,7630,6767
+B-A,hourly_price_mult,0.8,1.2,543,7198,6655
+B-A,user_cac,60,300,5769,705,5065
+B-A,u_wd_shoulder,0.08,0.35,2437,6306,3869
+B-A,slot_occupancy,0.58,1,6775,3187,3588
+B-A,user_churn,0.08,0.25,5347,1760,3587
+B-A,price_shoulder,9.84,18.59,2705,5813,3108
+B-A,u_we_peak,0.12,0.7,2523,5314,2791
+B-A,bookings_per_user,4,9,2368,4872,2504
+B-A,trainer_share,0.05,0.3,3263,5430,2166
+B-A,avg_booking_hours,1,1.5,2997,4452,1455
+B-A uw,price_peak,13.12,24.06,-466,5746,6212
+B-A uw,hourly_price_mult,0.8,1.2,-960,5003,5963
+B-A uw,u_wd_peak,0.25,0.7,-564,5251,5815
+B-A uw,user_cac,60,300,3920,-1145,5065
+B-A uw,slot_occupancy,0.58,1,4925,1337,3588
+B-A uw,user_churn,0.08,0.25,3497,-90,3587
+B-A uw,u_wd_shoulder,0.08,0.35,814,4071,3258
+B-A uw,price_shoulder,9.84,18.59,976,3762,2786
+B-A uw,bookings_per_user,4,9,518,3022,2504
+B-A uw,u_we_peak,0.12,0.7,862,3261,2398
+B-A uw,trainer_share,0.05,0.3,1421,3563,2142
+B-A uw,avg_booking_hours,1,1.5,1116,2623,1506

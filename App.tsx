@@ -1,68 +1,53 @@
-import React, { useState } from 'react';
-import Navbar from './components/Navbar';
+import React, { useCallback, useEffect, useState } from 'react';
+import Header from './components/Header';
 import Hero from './components/Hero';
-import WhyTwelve from './components/WhyTwelve';
-import PricingTiers from './components/PricingTiers';
-import Amenities from './components/Amenities';
+import Rates from './components/Rates';
+import Funnel, { type FunnelPath } from './components/Funnel';
 import Footer from './components/Footer';
+import type { MemberWindow } from './services/funnel';
+
+const FUNNEL_ID = 'join';
+const PATHS: FunnelPath[] = ['founding', 'hourly', 'trainer', 'investor'];
+const LEGACY: Record<string, FunnelPath> = { member: 'hourly' }; // old #member links (the member waitlist)
+
+/** #founding, #hourly, #trainer and #investor deep-link straight into a path (e.g. from the deck). */
+const pathFromHash = (): FunnelPath | null => {
+  const h = window.location.hash.replace('#', '');
+  return (PATHS as string[]).includes(h) ? (h as FunnelPath) : LEGACY[h] ?? null;
+};
 
 const App: React.FC = () => {
-  const [isWaitlistOpen, setIsWaitlistOpen] = useState(false);
-  const [selectedPlan, setSelectedPlan] = useState<{ name: string; price: string } | null>(null);
+  const [path, setPath] = useState<FunnelPath>(() => pathFromHash() ?? 'founding');
+  const [preselectedWindow, setPreselectedWindow] = useState<MemberWindow | null>(null);
 
-  const toggleWaitlist = () => {
-    setIsWaitlistOpen(!isWaitlistOpen);
-    if (!isWaitlistOpen) {
-      // Small delay to allow render before smooth scroll
-      setTimeout(() => {
-        const footer = document.getElementById('waitlist-section');
-        footer?.scrollIntoView({ behavior: 'smooth' });
-      }, 100);
-    }
-  };
+  const goToFunnel = useCallback((next: FunnelPath, slot: MemberWindow | null = null) => {
+    setPath(next);
+    if (slot) setPreselectedWindow(slot);
+    // Wait a frame so the chosen form is rendered before scrolling to it.
+    requestAnimationFrame(() => document.getElementById(FUNNEL_ID)?.scrollIntoView({ behavior: 'smooth' }));
+  }, []);
 
-  const handlePlanSelect = (planName: string, price: string) => {
-    setSelectedPlan({ name: planName, price });
-    
-    // Scroll to waitlist section
-    setTimeout(() => {
-      const footer = document.getElementById('waitlist-section');
-      footer?.scrollIntoView({ behavior: 'smooth' });
-    }, 100);
-
-    // Optional: Store in sessionStorage for checkout/payment flow
-    sessionStorage.setItem('selectedPlan', JSON.stringify({ name: planName, price }));
-    
-    // TODO: Integrate with checkout/payment flow here
-    // Example: window.location.href = `/checkout?plan=${encodeURIComponent(planName)}&price=${price}`;
-  };
+  useEffect(() => {
+    const initial = pathFromHash();
+    if (initial) goToFunnel(initial);
+    const onHash = () => {
+      const p = pathFromHash();
+      if (p) goToFunnel(p);
+    };
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, [goToFunnel]);
 
   return (
-    <div className="relative min-h-screen text-slate-300 font-sans selection:bg-emerald-500 selection:text-black overflow-x-hidden">
-      {/* Fixed Background Image with Fallback */}
-      <div 
-        className="fixed inset-0 bg-cover bg-center bg-no-repeat"
-        style={{
-          backgroundImage: 'url(/gym-background.png), linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #0f172a 100%)',
-          backgroundColor: '#0f172a', // Fallback color if image fails
-        }}
-      />
-      
-      {/* Dark Overlay */}
-      <div className="fixed inset-0 bg-black/75" />
-      
-      {/* Content */}
-      <div className="relative z-10">
-        <Navbar onJoinClick={toggleWaitlist} />
-        <main className="transition-all duration-500 ease-in-out">
-          <Hero onJoinClick={toggleWaitlist} />
-          <WhyTwelve />
-          <PricingTiers onPlanSelect={handlePlanSelect} />
-          <Amenities />
-        </main>
-        <Footer id="waitlist-section" />
-      </div>
-    </div>
+    <>
+      <Header onJoinClick={() => goToFunnel('founding')} onInvestorClick={() => goToFunnel('investor')} />
+      <main>
+        <Hero onClaim={() => document.getElementById('rates')?.scrollIntoView({ behavior: 'smooth' })} onInvestorClick={() => goToFunnel('investor')} />
+        <Rates onPick={(p) => goToFunnel(p)} />
+        <Funnel id={FUNNEL_ID} path={path} onPathChange={setPath} preselectedWindow={preselectedWindow} />
+      </main>
+      <Footer />
+    </>
   );
 };
 

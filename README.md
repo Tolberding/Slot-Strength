@@ -28,48 +28,30 @@ View your app in AI Studio: https://ai.studio/apps/drive/1Q2IQhXmuqs2pjvpSLEJ-MR
    
    **Note:** If the image is missing, the site will display a gradient fallback background. See `public/README.md` for more details.
 
-3. Set up environment variables:
-   
-   Create a `.env.local` file in the root directory with the following:
+3. **Connect the signup funnel (Supabase):**
+
+   The member-rack, app early-access (lifters and trainers) and investor forms save to Supabase.
+
+   a. Create a Supabase project, then apply both files in `supabase/migrations/` in order
+      (SQL editor, or `supabase db push`). They create tables that visitors can't read, plus the
+      functions the site calls: `member_rack_counts`, `reserve_member_rack`, `join_app_waitlist`
+      and `request_investor_info`.
+
+   b. Create `.env.local` in the project root:
    ```env
-   # EmailJS Configuration (Required for waitlist form)
-   VITE_EMAILJS_SERVICE_ID=your_service_id
-   VITE_EMAILJS_TEMPLATE_ID=your_template_id
-   VITE_EMAILJS_PUBLIC_KEY=your_public_key
-
-   # Optional: Gemini API Key (if using AI features)
-   GEMINI_API_KEY=your_gemini_api_key
+   VITE_SUPABASE_URL=https://<project-ref>.supabase.co
+   VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
+   Without these the site runs in preview mode: everything renders, but forms show an error on submit.
 
-4. **Set up EmailJS for the waitlist form:**
-   
-   The waitlist form uses EmailJS to send email notifications. Follow these steps:
-   
-   a. Sign up for a free account at [https://www.emailjs.com/](https://www.emailjs.com/)
-   
-   b. Create an Email Service:
-      - Go to "Email Services" in the dashboard
-      - Add a new service (Gmail, Outlook, etc.)
-      - Follow the setup instructions for your email provider
-      - Copy the **Service ID**
-   
-   c. Create an Email Template:
-      - Go to "Email Templates" in the dashboard
-      - Create a new template
-      - Use these template variables:
-        - `{{to_email}}` - Recipient email (your email)
-        - `{{user_email}}` - The email address from the form
-        - `{{from_name}}` - Sender name
-        - `{{message}}` - Message content
-        - `{{reply_to}}` - Reply-to email
-      - Set your email address as the recipient
-      - Copy the **Template ID**
-   
-   d. Get your Public Key:
-      - Go to "Account" > "General"
-      - Copy your **Public Key**
-   
-   e. Add all three values to your `.env.local` file
+   c. Read signups in the Supabase dashboard (Table Editor). Member racks live in
+      `founding_reservations`: 8 per window (Sunrise, Sunset), where a 3-day and a 2-day member share
+      a rack; extra holds are saved with `status = 'waitlist'` so overflow demand is still counted.
+      App early access lives in `app_waitlist`, including each lifter's peak-price answer.
+
+4. **Track where signups come from:** add `?src=<channel>` to links you share (for example
+   `?src=deck` or `?src=instagram`). It is saved with each signup. `#founding`, `#hourly`,
+   `#trainer` and `#investor` open the matching path directly (old `#member` links open `#hourly`).
 
 5. Run the app:
    ```bash
@@ -78,10 +60,11 @@ View your app in AI Studio: https://ai.studio/apps/drive/1Q2IQhXmuqs2pjvpSLEJ-MR
 
 ## Features
 
-- **Waitlist Form**: Functional email submission using EmailJS
-- **Live Availability Grid**: Real-time slot availability display
-- **Pricing Tiers**: Membership plans with call-to-action buttons
-- **Responsive Design**: Mobile-first, modern UI
+- **Hybrid model**: members hold prime-time racks (Sunrise 6–8 AM, Sunset 5–7 PM; 5/3/2-day plans); every other rack-hour is sold in the app. Prices live in `lib/rates.ts`
+- **Week film hero**: an isometric week in one 4-rack pod (`lib/film.ts`): members, hourly bookers, a walk-up, a whole-pod group and a no-show
+- **Rates section**: price strip by hour, the three ways to book, booking rules
+- **Four-path funnel**: member-rack holds with live rack counts, app early access with a price test, trainer access, investor requests (Supabase)
+- **Design**: the "Rush Hour" system: bumper-plate colours, Barlow Condensed, plain CSS in `index.css`, light and dark themes
 - **SEO Optimized**: Comprehensive meta tags, Open Graph, Twitter Cards, and structured data
 
 ## SEO Setup

@@ -1,0 +1,114 @@
+{
+ "price_peak": {
+  "low": 13.12,
+  "mid": 17.5,
+  "high": 24.06,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md; pre-tax research price grossed up 9.35%"
+ },
+ "price_shoulder": {
+  "low": 9.84,
+  "mid": 13.12,
+  "high": 18.59,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md; interpolated between peak and off-peak research prices"
+ },
+ "price_offpeak": {
+  "low": 6.56,
+  "mid": 9.84,
+  "high": 13.12,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ },
+ "u_wd_peak": {
+  "low": 0.25,
+  "mid": 0.45,
+  "high": 0.7,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ },
+ "u_wd_shoulder": {
+  "low": 0.08,
+  "mid": 0.18,
+  "high": 0.35,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ },
+ "u_wd_offpeak": {
+  "low": 0.03,
+  "mid": 0.06,
+  "high": 0.15,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ },
+ "pod_price_mult": {
+  "low": 2.5,
+  "mid": 3.4,
+  "high": 3.4,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md; $40/$55/$75 pod vs $16 rack"
+ },
+ "trainer_share": {
+  "low": 0.05,
+  "mid": 0.12,
+  "high": 0.3,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md; analogs (The Yard) get ~50% of revenue from trainers; kept mid conservative"
+ },
+ "trainer_price_mult": {
+  "low": 1.0,
+  "mid": 1.25,
+  "high": 1.4,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md; $15-30/h trainer rental"
+ },
+ "bookings_per_user": {
+  "low": 4,
+  "mid": 6,
+  "high": 9,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ },
+ "user_churn": {
+  "low": 0.08,
+  "mid": 0.15,
+  "high": 0.25,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ },
+ "user_cac": {
+  "low": 60,
+  "mid": 150,
+  "high": 300,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md; CAC per retained regular, not per first booking"
+ },
+ "no_show": {
+  "low": 0.03,
+  "mid": 0.06,
+  "high": 0.1,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ },
+ "late_cancel": {
+  "low": 0.03,
+  "mid": 0.06,
+  "high": 0.1,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ },
+ "breakage": {
+  "low": 0.0,
+  "mid": 0.04,
+  "high": 0.08,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md; credits can't expire <5 yrs (K.S.A. 50-6,108, CARD Act)"
+ },
+ "dispute_rate": {
+  "low": 0.003,
+  "mid": 0.006,
+  "high": 0.01,
+  "tag": "[RESEARCH]",
+  "note": "[SOURCED/ESTIMATE] research_notes/On-demand rental model/00_model_inputs.md"
+ }
+}
