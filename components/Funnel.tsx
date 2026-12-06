@@ -17,11 +17,18 @@ import { KIND, MEMBER_RACKS_PER_WINDOW, PLANS, PRIME, TIERS, TRAINER, type PlanD
 
 export type FunnelPath = 'founding' | 'hourly' | 'trainer' | 'investor';
 
+/** What the homepage board already knows when it sends someone here: the window, days or hour they picked. */
+export interface FunnelPreset {
+  window?: MemberWindow;
+  days?: PlanDays;
+  times?: string[];
+}
+
 interface FunnelProps {
   id?: string;
   path: FunnelPath;
   onPathChange: (path: FunnelPath) => void;
-  preselectedWindow: MemberWindow | null;
+  preset: FunnelPreset;
 }
 
 const PATHS: { id: FunnelPath; title: string; blurb: string }[] = [
@@ -33,7 +40,7 @@ const PATHS: { id: FunnelPath; title: string; blurb: string }[] = [
 
 type Status = { kind: 'idle' } | { kind: 'loading' } | { kind: 'error'; message: string };
 
-const Funnel: React.FC<FunnelProps> = ({ id, path, onPathChange, preselectedWindow }) => {
+const Funnel: React.FC<FunnelProps> = ({ id, path, onPathChange, preset }) => {
   const [counts, setCounts] = useState<RackCount[] | null>(null);
 
   const loadCounts = useCallback(async () => {
@@ -77,8 +84,8 @@ const Funnel: React.FC<FunnelProps> = ({ id, path, onPathChange, preselectedWind
           {!isFunnelConfigured() && (
             <div className="preview">Preview mode: signups aren't connected to the database yet, so submitting shows an error.</div>
           )}
-          {path === 'founding' && <MemberForm counts={counts} preselected={preselectedWindow} onReserved={loadCounts} onHourly={() => onPathChange('hourly')} />}
-          {path === 'hourly' && <AppForm key="lifter" kind="lifter" />}
+          {path === 'founding' && <MemberForm counts={counts} preset={preset} onReserved={loadCounts} onHourly={() => onPathChange('hourly')} />}
+          {path === 'hourly' && <AppForm key="lifter" kind="lifter" preset={preset} />}
           {path === 'trainer' && <AppForm key="trainer" kind="trainer" />}
           {path === 'investor' && <InvestorForm />}
         </div>
@@ -150,12 +157,12 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 
 const MemberForm: React.FC<{
   counts: RackCount[] | null;
-  preselected: MemberWindow | null;
+  preset: FunnelPreset;
   onReserved: () => void;
   onHourly: () => void;
-}> = ({ counts, preselected, onReserved, onHourly }) => {
-  const [slot, setSlot] = useState<MemberWindow>(preselected ?? 'sunrise');
-  const [days, setDays] = useState<PlanDays>(5);
+}> = ({ counts, preset, onReserved, onHourly }) => {
+  const [slot, setSlot] = useState<MemberWindow>(preset.window ?? 'sunrise');
+  const [days, setDays] = useState<PlanDays>(preset.days ?? 5);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [wouldPay, setWouldPay] = useState(false);
@@ -164,8 +171,9 @@ const MemberForm: React.FC<{
   const [result, setResult] = useState<ReserveResult | null>(null);
 
   useEffect(() => {
-    if (preselected) setSlot(preselected);
-  }, [preselected]);
+    if (preset.window) setSlot(preset.window);
+    if (preset.days) setDays(preset.days);
+  }, [preset]);
 
   const win = PRIME.find((w) => w.id === slot)!;
   const plan = PLANS.find((p) => p.days === days)!;
@@ -294,12 +302,15 @@ const WANTS = [
   { id: 'block', label: `Monthly block · $${TRAINER.monthlyBlock}/mo` },
 ];
 
-const AppForm: React.FC<{ kind: AppKind }> = ({ kind }) => {
+const AppForm: React.FC<{ kind: AppKind; preset?: FunnelPreset }> = ({ kind, preset }) => {
   const trainer = kind === 'trainer';
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [business, setBusiness] = useState('');
-  const [times, setTimes] = useState<string[]>([]);
+  const [times, setTimes] = useState<string[]>(preset?.times ?? []);
+  useEffect(() => {
+    if (preset?.times?.length) setTimes((t) => Array.from(new Set([...t, ...preset.times!])));
+  }, [preset]);
   const [weekly, setWeekly] = useState<string | null>(null);
   const [price, setPrice] = useState<number | null>(null);
   const [wants, setWants] = useState<string[]>([]);

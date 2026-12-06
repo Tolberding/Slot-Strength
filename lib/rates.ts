@@ -1,5 +1,5 @@
 /*
- * The hybrid model's posted prices, in one place for the film, the rates section and the forms.
+ * The hybrid model's posted prices, in one place for the board, the rates section and the forms.
  * Members keep a rack in a prime window (Sunrise 6–8 AM, Sunset 5–7 PM, weekdays). Every other
  * rack-hour is sold in the app. Prices are before Kansas sales tax (9.35%).
  * Sources: reports/business-model-comparison (Hybrid, 16 of 24 prime lanes reserved) and
@@ -9,11 +9,11 @@
 export const OPEN_HOUR = 5;
 export const CLOSE_HOUR = 22;
 
-/** Who holds a rack: the colour is the same in the film, the rates strip and the forms. */
+/** Who holds a rack: the colour is the same on the board, the rates section and the forms. */
 export const KIND = {
   member: { name: 'Member', color: '#3d6bff' },
-  app: { name: 'By the hour', color: '#f2c014' },
-  pod: { name: 'Trainer or pod', color: '#1fae5b' },
+  app: { name: 'By the hour', color: '#1fae5b' },
+  pod: { name: 'Trainer or pod', color: '#f2c014' },
 } as const;
 export type Kind = keyof typeof KIND;
 

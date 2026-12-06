@@ -2,9 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import Rates from './components/Rates';
-import Funnel, { type FunnelPath } from './components/Funnel';
+import Funnel, { type FunnelPath, type FunnelPreset } from './components/Funnel';
 import Footer from './components/Footer';
-import type { MemberWindow } from './services/funnel';
 
 const FUNNEL_ID = 'join';
 const PATHS: FunnelPath[] = ['founding', 'hourly', 'trainer', 'investor'];
@@ -18,11 +17,11 @@ const pathFromHash = (): FunnelPath | null => {
 
 const App: React.FC = () => {
   const [path, setPath] = useState<FunnelPath>(() => pathFromHash() ?? 'founding');
-  const [preselectedWindow, setPreselectedWindow] = useState<MemberWindow | null>(null);
+  const [preset, setPreset] = useState<FunnelPreset>({});
 
-  const goToFunnel = useCallback((next: FunnelPath, slot: MemberWindow | null = null) => {
+  const goToFunnel = useCallback((next: FunnelPath, p?: FunnelPreset) => {
     setPath(next);
-    if (slot) setPreselectedWindow(slot);
+    if (p) setPreset(p);
     // Wait a frame so the chosen form is rendered before scrolling to it.
     requestAnimationFrame(() => document.getElementById(FUNNEL_ID)?.scrollIntoView({ behavior: 'smooth' }));
   }, []);
@@ -42,9 +41,9 @@ const App: React.FC = () => {
     <>
       <Header onJoinClick={() => goToFunnel('founding')} onInvestorClick={() => goToFunnel('investor')} />
       <main>
-        <Hero onClaim={() => document.getElementById('rates')?.scrollIntoView({ behavior: 'smooth' })} onInvestorClick={() => goToFunnel('investor')} />
+        <Hero onPick={goToFunnel} />
         <Rates onPick={(p) => goToFunnel(p)} />
-        <Funnel id={FUNNEL_ID} path={path} onPathChange={setPath} preselectedWindow={preselectedWindow} />
+        <Funnel id={FUNNEL_ID} path={path} onPathChange={setPath} preset={preset} />
       </main>
       <Footer />
     </>
