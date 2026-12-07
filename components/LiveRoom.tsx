@@ -1,5 +1,5 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react';
-import { DAYS, DAY_NAMES, RENT_PER_RACK_DAY, type Demand } from '../lib/board';
+import { DAYS, DAY_NAMES, type Demand } from '../lib/board';
 import {
   DIVE_ZOOM,
   LOOP_START,
@@ -34,6 +34,8 @@ export interface RoomHandle {
   release: () => void;
   /** Creep for `ms` (the opening beat, before anyone has booked). */
   hold: (ms: number) => void;
+  /** Whether the day is playing (false once someone pressed pause or a cue held it). */
+  isPlaying: () => boolean;
 }
 
 interface Props {
@@ -88,6 +90,7 @@ const LiveRoom = forwardRef<RoomHandle, Props>(({ day, view, yours, focus, start
     hold: (ms) => {
       ctl.current.creepUntil = performance.now() + ms;
     },
+    isPlaying: () => live.current.playing,
   }), []);
 
   useEffect(() => {
@@ -132,7 +135,8 @@ const LiveRoom = forwardRef<RoomHandle, Props>(({ day, view, yours, focus, start
       const dive = still ? null : diveFor(tc, L.view, L.yours);
       // Whatever the pointer is on wins over a rack tapped earlier, and a tapped rack never labels
       // your walk-in or the closed room.
-      const focusSpot = pointed >= 0 ? { r: pointed, h: Math.floor(tc) } : t >= T_CLOSE || dive ? null : L.focus;
+      const inHour = !!L.focus && tc >= L.focus.h - 0.25 && tc < L.focus.h + 1;
+      const focusSpot = pointed >= 0 ? { r: pointed, h: Math.floor(tc) } : t >= T_CLOSE || dive || !inHour ? null : L.focus;
       const sc = computeRoom(L.day, tc, L.view, L.yours, focusSpot, L.demand);
 
       // The camera: dive toward the door and your rack while you walk in, then pull back out.
@@ -154,8 +158,8 @@ const LiveRoom = forwardRef<RoomHandle, Props>(({ day, view, yours, focus, start
       const clock = `${DAYS[L.day]} ${t >= T_CLOSE ? 'closed' : clockText(t)}`, stat = statFor(sc, w < 480);
       if (clockRef.current && clock !== shown) clockRef.current.textContent = shown = clock;
       if (statRef.current && statRef.current.textContent !== stat) statRef.current.textContent = stat;
-      if (`${Math.floor(t)}${L.view}${L.day}` !== hour) {
-        hour = `${Math.floor(t)}${L.view}${L.day}`;
+      if (`${Math.floor(t)}${L.view}${L.day}${L.demand}` !== hour) {
+        hour = `${Math.floor(t)}${L.view}${L.day}${L.demand}`;
         const text = `${DAY_NAMES[L.day]}, ${clockText(Math.min(t, T_CLOSE))}: ${statFor(sc)}`;
         if (text !== said) canvas.setAttribute('aria-label', (said = text));
       }
@@ -243,7 +247,7 @@ const LiveRoom = forwardRef<RoomHandle, Props>(({ day, view, yours, focus, start
           <i className="rent" aria-hidden="true" />
           <span>
             <b>Rent line: each rack's share of a day's rent.</b> Each column is what that rack has earned so far today,
-            in the board's colours.
+            in the board's colors.
           </span>
         </p>
       )}

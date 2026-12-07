@@ -252,12 +252,19 @@ export function computeRoom(d: number, t: number, view: RoomView, yours: Spot | 
   const people: Person[] = [], tags: Tag[] = [];
   let door: string | null = null, unlock = 0, wait = 0, sold = 0, prepaidHours = 0;
   const cols = view === 'investor' ? pads.map(() => [] as { c: string; v: number; hs: number }[]) : null;
+  let podFocus = -1; // a whole pod is in focus: its own tag replaces the pod banner
   if (focus) {
     pads[focus.r].focus = true;
     // The pointed-at rack and hour, and who has it then. Your own rack-hour already has its tags.
     if (!yours || yours.r !== focus.r || yours.h !== focus.h || view === 'normal') {
       const state = stateAt(d, focus, view, demand);
-      tags.push({ x: rackX(focus.r), y: rackY(focus.r), z: 2.75, text: `RACK ${focus.r + 1} · ${clockText(focus.h).replace(':00', '')}${state ? ` · ${state}` : ''}`, bg: '#fff', fg: '#0f1114', a: 1, size: 0.42 });
+      const at = clockText(focus.h).replace(':00', '');
+      if (state?.startsWith('WHOLE POD')) {
+        podFocus = podOf(focus.r);
+        tags.push({ x: podMid(podFocus), y: COACH_Y, z: 3.1, text: `POD ${PODS[podFocus]} · ${at} · ${state}`, bg: '#fff', fg: '#0f1114', a: 1, size: 0.42 });
+      } else {
+        tags.push({ x: rackX(focus.r), y: rackY(focus.r), z: 2.75, text: `RACK ${focus.r + 1} · ${at}${state ? ` · ${state}` : ''}`, bg: '#fff', fg: '#0f1114', a: 1, size: 0.42 });
+      }
     }
   }
   const youTag = (p: Person, note?: string, good = true) => {
@@ -289,7 +296,7 @@ export function computeRoom(d: number, t: number, view: RoomView, yours: Spot | 
         if (held > 0 && t < a0) tags.push({ x: s.x, y: s.y, z: 2.7, text: `YOURS · ${clockText(s.h0).replace(':00', '')}`, bg: COL.you, fg: '#fff', a: held, size: 0.44, pop: held, essential: true });
       }
       if (s.who === 'coach' && t >= s.h0 - 0.08 && t < s.h1 + 0.04) {
-        pods[s.pod!] = { a: seg(t, s.h0 - 0.08, s.h0 - 0.03) * (1 - seg(t, s.h1, s.h1 + 0.04)), label: `${s.label} · $${s.prices[0]}/hr`.toUpperCase() };
+        pods[s.pod!] = { a: seg(t, s.h0 - 0.08, s.h0 - 0.03) * (1 - seg(t, s.h1, s.h1 + 0.04)), label: s.pod === podFocus ? '' : `${s.label} · $${s.prices[0]}/hr`.toUpperCase() }; // a focused pod keeps its outline; its own tag replaces the banner
       }
       if (t < a0 || t >= l1) continue;
       const p = t < a1 ? ease(seg(t, a0, a1)) : t >= l0 ? 1 - ease(seg(t, l0, l1)) : 1;
@@ -750,7 +757,7 @@ export function drawRoom(ctx: CanvasRenderingContext2D, sc: Scene, v: Viewport, 
   // Labels on top: a pod booking, then the scene's own tags. A phone keeps only YOU and the door.
   if (!compact) {
     sc.pods.forEach((pb, p) => {
-      if (pb.a <= 0 || normal) return;
+      if (pb.a <= 0 || !pb.label || normal) return;
       const [lx, ly] = P(v, podMid(p), COACH_Y, 3.1);
       ctx.globalAlpha = pb.a;
       tag(ctx, lx, ly, pb.label, Math.max(MIN_PX, u * 0.44) * pop(pb.a), COL.pod, '#121315');

@@ -91,14 +91,10 @@ const Hero: React.FC<HeroProps> = ({ onPick }) => {
   const [demo, setDemo] = useState<{ x: number; y: number; tap: boolean } | null>(null);
   const [said, setSaid] = useState('');
   const [toast, setToast] = useState<{ text: string; n: number } | null>(null); // a visible note under the board
-  useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => {
-      setToast(null);
-      setInspect((i) => (viewRef.current === 'investor' ? null : i));
-    }, 5000);
-    return () => clearTimeout(id);
-  }, [toast]);
+  const endToast = useCallback(() => {
+    setToast(null);
+    setInspect((i) => (viewRef.current === 'investor' ? null : i));
+  }, []);
   const room = useRef<RoomHandle>(null);
   const tNow = useRef(suggestFor(1).h - 0.22);
   const [start] = useState(tNow.current);
@@ -179,7 +175,8 @@ const Hero: React.FC<HeroProps> = ({ onPick }) => {
       const y = claim && claim.d === day ? claim : sug;
       show(y.h, -0.3, 0.9, -0.15); // the rush, and you in line
     } else if (v === 'investor') {
-      if (tNow.current < INVESTOR_CUE - 0.4) cueTo(INVESTOR_CUE); // most of the day's money is in, and Sunset is coming
+      if (room.current && !room.current.isPlaying()) cueTo(DEMAND_CUE, false); // paused: the whole day, held
+      else if (tNow.current < INVESTOR_CUE - 0.4) cueTo(INVESTOR_CUE); // most of the day's money is in, and Sunset is coming
     } else if (tNow.current >= T_CLOSE - 0.05 || tNow.current < 6.5) {
       // Back to Slot Strength in a dark, empty room: go to your rack's walk-in (or the morning).
       const y = claim && claim.d === day ? claim : null;
@@ -192,7 +189,8 @@ const Hero: React.FC<HeroProps> = ({ onPick }) => {
     if (!fromFloor) hoverLock.current = true;
     setFocus({ r, h });
     const c = cells[r][hi(h)];
-    if (view !== 'slot' || c.kind !== 'open') show(h, -0.15, 0.9, 0.3);
+    if (view === 'investor') cueTo(h + 0.3, false); // hold the floor on that hour while the note is up
+    else if (view !== 'slot' || c.kind !== 'open') show(h, -0.15, 0.9, 0.3);
     if (view === 'normal') return setInspect({ d: day, r, h });
     if (view === 'investor') {
       setInspect({ d: day, r, h });
@@ -428,7 +426,7 @@ const Hero: React.FC<HeroProps> = ({ onPick }) => {
             <div className="bd-foot">
               <Legend view={view} />
               {toast && (
-                <p className="bd-toast" key={toast.n} aria-hidden="true">
+                <p className="bd-toast" key={toast.n} aria-hidden="true" onAnimationEnd={endToast}>
                   {toast.text}
                 </p>
               )}
@@ -444,7 +442,7 @@ const Hero: React.FC<HeroProps> = ({ onPick }) => {
             inspect={inspect}
             cells={cells}
             demand={demand}
-            demandSwitch={narrow ? null : demandSwitch}
+            demandSwitch={demandSwitch}
             narrow={narrow}
             onBack={() => setInspect(null)}
             onPick={onPick}
@@ -614,7 +612,7 @@ interface PassProps {
   onPick: HeroProps['onPick'];
   onView: (v: View) => void;
   demand: Demand;
-  /** The stress-test switch, when it sits in the pass (not on a phone). */
+  /** The stress-test switch, shown at the top of the investor pass. */
   demandSwitch: React.ReactNode;
   narrow: boolean;
   /** Close an inspected rack and show your own again. */
